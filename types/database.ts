@@ -234,6 +234,13 @@ export type Database = {
           notes: string | null
           petty_cash_movement: number
           petty_cash_note: string | null
+          reg_18: number
+          reg_27: number
+          reg_5: number
+          reg_am: number
+          reg_pg_card: number
+          reg_pg_cash: number
+          reg_terminal_card: number
           status: string
           updated_at: string | null
         }
@@ -263,6 +270,13 @@ export type Database = {
           notes?: string | null
           petty_cash_movement?: number
           petty_cash_note?: string | null
+          reg_18?: number
+          reg_27?: number
+          reg_5?: number
+          reg_am?: number
+          reg_pg_card?: number
+          reg_pg_cash?: number
+          reg_terminal_card?: number
           status?: string
           updated_at?: string | null
         }
@@ -292,6 +306,13 @@ export type Database = {
           notes?: string | null
           petty_cash_movement?: number
           petty_cash_note?: string | null
+          reg_18?: number
+          reg_27?: number
+          reg_5?: number
+          reg_am?: number
+          reg_pg_card?: number
+          reg_pg_cash?: number
+          reg_terminal_card?: number
           status?: string
           updated_at?: string | null
         }

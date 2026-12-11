@@ -61,7 +61,7 @@ export async function getDailyClosing(date: string): Promise<{
     // Slow path: teljes lánc-számítás (régi rekordokhoz, amíg nincs tárolt érték)
     const [allPrevClosingsRes, allPrevPurchasesRes] = await Promise.all([
       supabase.from('daily_closings')
-        .select('date, daily_closing_expenses(*), halas_pg_cash, bufe_pg_cash, member_loan, petty_cash_movement')
+        .select('date, daily_closing_expenses(*), halas_pg_cash, bufe_pg_cash, reg_pg_cash, member_loan, petty_cash_movement')
         .lt('date', date)
         .order('date', { ascending: true }),
       supabase.from('purchases')
@@ -155,7 +155,7 @@ export async function saveDailyClosing(
       // Fallback: teljes lánc-számítás (régi rekordokhoz)
       const [allPrevClosingsRes, allPrevPurchasesRes] = await Promise.all([
         supabase.from('daily_closings')
-          .select('date, daily_closing_expenses(*), halas_pg_cash, bufe_pg_cash, member_loan, petty_cash_movement')
+          .select('date, daily_closing_expenses(*), halas_pg_cash, bufe_pg_cash, reg_pg_cash, member_loan, petty_cash_movement')
           .lt('date', date)
           .order('date', { ascending: true }),
         supabase.from('purchases')
@@ -207,6 +207,13 @@ export async function saveDailyClosing(
           bufe_pg_cash:        ftToFiller(fields.bufe_pg_cash),
           bufe_pg_card:        ftToFiller(fields.bufe_pg_card),
           bufe_terminal_card:  ftToFiller(fields.bufe_terminal_card),
+          reg_27:              ftToFiller(fields.reg_27),
+          reg_18:              ftToFiller(fields.reg_18),
+          reg_5:               ftToFiller(fields.reg_5),
+          reg_am:              ftToFiller(fields.reg_am),
+          reg_pg_cash:         ftToFiller(fields.reg_pg_cash),
+          reg_pg_card:         ftToFiller(fields.reg_pg_card),
+          reg_terminal_card:   ftToFiller(fields.reg_terminal_card),
           member_loan:         ftToFiller(fields.member_loan),
           member_loan_note:    fields.member_loan_note.trim() || null,
           petty_cash_movement: ftToFiller(fields.petty_cash_movement),

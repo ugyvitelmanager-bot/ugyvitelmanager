@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { Receipt } from 'lucide-react'
 import { VatAnalyticsTable } from '@/modules/vat/components/VatAnalyticsTable'
+import { REVENUE_COLUMNS } from '@/modules/daily/lib/registers'
 
 export const dynamic = 'force-dynamic'
 
@@ -10,7 +11,7 @@ export default async function AfaPage() {
   const [closingsRes, purchasesRes] = await Promise.all([
     // Összes végleges napi zárás — bevételi ÁFA számításhoz
     (supabase.from('daily_closings') as any)
-      .select('date, halas_27, halas_18, halas_am, bufe_27, bufe_5, bufe_am')
+      .select(`date, ${REVENUE_COLUMNS}`)
       .eq('status', 'final')
       .order('date', { ascending: true }),
 
@@ -40,10 +41,10 @@ export default async function AfaPage() {
       revenueByMonth.set(month, { base27: 0, vat27: 0, base18: 0, vat18: 0, base5: 0, vat5: 0, baseAm: 0 })
     }
     const r = revenueByMonth.get(month)!
-    const gross27Fil = (d.halas_27 || 0) + (d.bufe_27 || 0)  // fillér
-    const gross18Fil = (d.halas_18 || 0)                       // fillér
-    const gross5Fil  = (d.bufe_5  || 0)                        // fillér
-    const grossAmFil = (d.halas_am || 0) + (d.bufe_am || 0)   // fillér
+    const gross27Fil = (d.halas_27 || 0) + (d.bufe_27 || 0) + (d.reg_27 || 0)  // fillér
+    const gross18Fil = (d.halas_18 || 0) + (d.bufe_18 || 0) + (d.reg_18 || 0)  // fillér
+    const gross5Fil  = (d.halas_5  || 0) + (d.bufe_5  || 0) + (d.reg_5  || 0)  // fillér
+    const grossAmFil = (d.halas_am || 0) + (d.bufe_am || 0) + (d.reg_am || 0)  // fillér
 
     const net27Fil = Math.round(gross27Fil * 100 / 127)
     const net18Fil = Math.round(gross18Fil * 100 / 118)

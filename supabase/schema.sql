@@ -322,6 +322,15 @@ CREATE TABLE daily_closings (
   -- BÜFÉ terminál tényleges zárás, fillér
   bufe_terminal_card    INTEGER     NOT NULL DEFAULT 0,
 
+  -- ÚJ pénztárgép (AP A23414543), 2026-11-17-től — fillér (20261211)
+  reg_27                BIGINT      NOT NULL DEFAULT 0,
+  reg_18                BIGINT      NOT NULL DEFAULT 0,
+  reg_5                 BIGINT      NOT NULL DEFAULT 0,
+  reg_am                BIGINT      NOT NULL DEFAULT 0,
+  reg_pg_cash           BIGINT      NOT NULL DEFAULT 0,
+  reg_pg_card           BIGINT      NOT NULL DEFAULT 0,
+  reg_terminal_card     BIGINT      NOT NULL DEFAULT 0,
+
   -- Tagi kölcsön (ha volt aznap bevitel), fillér
   member_loan           INTEGER     NOT NULL DEFAULT 0,
   member_loan_note      TEXT,

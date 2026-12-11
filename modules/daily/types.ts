@@ -33,6 +33,16 @@ export interface DailyClosingFormData {
   bufe_pg_card: number
   // BÜFÉ terminál tényleges zárás
   bufe_terminal_card: number
+  // ÚJ pénztárgép (REGISTER_CUTOVER_DATE-től) — adónem bontás
+  reg_27: number
+  reg_18: number
+  reg_5: number
+  reg_am: number
+  // ÚJ pénztárgép fizetési mód bontás (PG szerint)
+  reg_pg_cash: number
+  reg_pg_card: number
+  // ÚJ terminál tényleges zárás
+  reg_terminal_card: number
   // Tagi kölcsön
   member_loan: number
   member_loan_note: string
@@ -49,18 +59,21 @@ export interface DailySummary {
   // PG összesítők (Forint)
   halas_pg_total: number
   bufe_pg_total: number
+  reg_pg_total: number
   total_pg: number
   // PG fizetési mód összesítők (explicit, PG szerint)
-  total_pg_cash: number         // halas_pg_cash + bufe_pg_cash
-  total_pg_card: number         // halas_pg_card + bufe_pg_card
+  total_pg_cash: number         // halas + bufe + reg pg_cash
+  total_pg_card: number         // halas + bufe + reg pg_card
   // PG egyezés ellenőrzés: pg_total − (pg_cash + pg_card); 0 = OK
   halas_pg_diff: number
   bufe_pg_diff: number
+  reg_pg_diff: number
   // BK eltérés: pg_card − terminal_card; 0 = OK
   halas_bk_diff: number
   bufe_bk_diff: number
+  reg_bk_diff: number
   // Terminál összesítő (Forint)
-  total_bk: number              // halas_terminal_card + bufe_terminal_card
+  total_bk: number              // halas + bufe + reg terminal_card
   total_kp: number              // = total_pg_cash (alias)
   // ÁFA bontás könyveléshez (Forint)
   total_27: number
@@ -94,6 +107,7 @@ export interface DailyClosingListRow {
   // Számolt értékek (Forint)
   halas_pg_total: number
   bufe_pg_total: number
+  reg_pg_total: number
   total_pg: number
   total_bk: number
   net_balance: number

@@ -4,6 +4,7 @@ import { PlusCircle } from 'lucide-react'
 import { calculateDailySummary, formatFt } from '../lib/calculations'
 import { CLOSING_STATUS_LABELS, CLOSING_STATUS_BADGE } from '../lib/labels'
 import { dbToFormData } from '../lib/transformers'
+import { isNewRegisterDate, hasLegacyRegisterData, hasNewRegisterData } from '../lib/registers'
 import type { DailyClosingStatus } from '../types'
 
 interface Props {
@@ -64,6 +65,11 @@ export function DailyReportList({ closings, purchaseTotalsByDate, year, month }:
     return { date, closing, summary, cashPurchasesFt, formData }
   })
 
+  // Oszlopok: a váltás hónapjában a régi és az új gép is látszik
+  const showLegacy = days.some((d) => !isNewRegisterDate(d)) || closings.some(hasLegacyRegisterData)
+  const showNew = days.some(isNewRegisterDate) || closings.some(hasNewRegisterData)
+  const columnCount = 5 + (showLegacy ? 2 : 0) + (showNew ? 1 : 0)
+
   return (
     <div className="space-y-4">
       {/* Havi összesítő kártya */}
@@ -89,8 +95,13 @@ export function DailyReportList({ closings, purchaseTotalsByDate, year, month }:
             <thead className="bg-slate-50 border-b border-slate-200">
               <tr>
                 <th className="text-left px-4 py-3 font-semibold text-slate-600">Dátum</th>
-                <th className="text-right px-4 py-3 font-semibold text-slate-600">Halas PG</th>
-                <th className="text-right px-4 py-3 font-semibold text-slate-600">Büfé PG</th>
+                {showLegacy && (
+                  <>
+                    <th className="text-right px-4 py-3 font-semibold text-slate-600">Halas PG</th>
+                    <th className="text-right px-4 py-3 font-semibold text-slate-600">Büfé PG</th>
+                  </>
+                )}
+                {showNew && <th className="text-right px-4 py-3 font-semibold text-slate-600">Új PG</th>}
                 <th className="text-right px-4 py-3 font-semibold text-slate-600">KP Beszerzés</th>
                 <th className="text-right px-4 py-3 font-semibold text-slate-600">Egyenleg</th>
                 <th className="text-right px-4 py-3 font-semibold text-slate-600">Tagi</th>
@@ -126,12 +137,21 @@ export function DailyReportList({ closings, purchaseTotalsByDate, year, month }:
                         )}
                       </Link>
                     </td>
-                    <td className="px-4 py-3 text-right font-mono text-slate-600">
-                      {summary ? formatFt(summary.halas_pg_total) : <EmptyCell />}
-                    </td>
-                    <td className="px-4 py-3 text-right font-mono text-slate-600">
-                      {summary ? formatFt(summary.bufe_pg_total) : <EmptyCell />}
-                    </td>
+                    {showLegacy && (
+                      <>
+                        <td className="px-4 py-3 text-right font-mono text-slate-600">
+                          {summary && (!isNewRegisterDate(date) || summary.halas_pg_total > 0) ? formatFt(summary.halas_pg_total) : <EmptyCell />}
+                        </td>
+                        <td className="px-4 py-3 text-right font-mono text-slate-600">
+                          {summary && (!isNewRegisterDate(date) || summary.bufe_pg_total > 0) ? formatFt(summary.bufe_pg_total) : <EmptyCell />}
+                        </td>
+                      </>
+                    )}
+                    {showNew && (
+                      <td className="px-4 py-3 text-right font-mono text-slate-600">
+                        {summary && (isNewRegisterDate(date) || summary.reg_pg_total > 0) ? formatFt(summary.reg_pg_total) : <EmptyCell />}
+                      </td>
+                    )}
                     <td className="px-4 py-3 text-right font-mono text-red-600">
                       {cashPurchasesFt > 0 ? formatFt(cashPurchasesFt) : <EmptyCell />}
                     </td>
@@ -180,7 +200,7 @@ export function DailyReportList({ closings, purchaseTotalsByDate, year, month }:
 
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="px-4 py-12 text-center text-slate-400">
+                  <td colSpan={columnCount} className="px-4 py-12 text-center text-slate-400">
                     Ebben a hónapban még nincsenek elszámolások.
                   </td>
                 </tr>

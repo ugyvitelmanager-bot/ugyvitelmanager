@@ -7,6 +7,7 @@ interface RevExpRow {
   month: string
   halasBev: number   // fillér
   bufeBev: number    // fillér
+  ujBev: number      // fillér (új pénztárgép)
   kpKiad: number     // fillér
   bkKiad: number     // fillér
   utKiad: number     // fillér
@@ -36,11 +37,14 @@ export function RevenueExpenseBlock({ rows }: Props) {
   const tot = {
     halasBev: sumField(rows, 'halasBev'),
     bufeBev:  sumField(rows, 'bufeBev'),
+    ujBev:    sumField(rows, 'ujBev'),
     kpKiad:   sumField(rows, 'kpKiad'),
     bkKiad:   sumField(rows, 'bkKiad'),
     utKiad:   sumField(rows, 'utKiad'),
   }
-  const totOsszBev  = tot.halasBev + tot.bufeBev
+  const showLegacy = rows.some(r => r.halasBev !== 0 || r.bufeBev !== 0)
+  const showNew = rows.some(r => r.ujBev !== 0)
+  const totOsszBev  = tot.halasBev + tot.bufeBev + tot.ujBev
   const totOsszKiad = tot.kpKiad + tot.bkKiad + tot.utKiad
   const totEredm    = totOsszBev - totOsszKiad
 
@@ -54,7 +58,7 @@ export function RevenueExpenseBlock({ rows }: Props) {
           <TrendingUp className="w-5 h-5 text-slate-400" />
           <div className="text-left">
             <p className="text-sm font-bold text-slate-700">Bevétel / Kiadás — havi eredménykimutatás</p>
-            <p className="text-xs text-slate-400">Halas & Büfé PG bevétel · KP / BK / Utalás kiadás · Eredmény</p>
+            <p className="text-xs text-slate-400">PG bevétel · KP / BK / Utalás kiadás · Eredmény</p>
           </div>
         </div>
         {open ? <ChevronUp className="w-4 h-4 text-slate-400" /> : <ChevronDown className="w-4 h-4 text-slate-400" />}
@@ -66,8 +70,9 @@ export function RevenueExpenseBlock({ rows }: Props) {
             <thead className="bg-slate-50 border-b border-slate-200">
               <tr>
                 <th className="text-left px-5 py-3 font-semibold text-slate-600 whitespace-nowrap">Hónap</th>
-                <th className="text-right px-3 py-3 font-semibold text-emerald-700 whitespace-nowrap">Halas bev.</th>
-                <th className="text-right px-3 py-3 font-semibold text-emerald-700 whitespace-nowrap">Büfé bev.</th>
+                {showLegacy && <th className="text-right px-3 py-3 font-semibold text-emerald-700 whitespace-nowrap">Halas bev.</th>}
+                {showLegacy && <th className="text-right px-3 py-3 font-semibold text-emerald-700 whitespace-nowrap">Büfé bev.</th>}
+                {showNew && <th className="text-right px-3 py-3 font-semibold text-emerald-700 whitespace-nowrap">Új PG bev.</th>}
                 <th className="text-right px-4 py-3 font-semibold text-emerald-800 whitespace-nowrap border-r border-slate-200">Össz bevétel</th>
                 <th className="text-right px-3 py-3 font-semibold text-red-600 whitespace-nowrap">KP kiad.</th>
                 <th className="text-right px-3 py-3 font-semibold text-red-600 whitespace-nowrap">BK kiad.</th>
@@ -78,14 +83,15 @@ export function RevenueExpenseBlock({ rows }: Props) {
             </thead>
             <tbody className="divide-y divide-slate-100">
               {rows.map(r => {
-                const osszBev  = r.halasBev + r.bufeBev
+                const osszBev  = r.halasBev + r.bufeBev + r.ujBev
                 const osszKiad = r.kpKiad + r.bkKiad + r.utKiad
                 const eredm    = osszBev - osszKiad
                 return (
                   <tr key={r.month} className="hover:bg-slate-50 transition-colors">
                     <td className="px-5 py-3 font-medium text-slate-700 whitespace-nowrap capitalize">{monthLabel(r.month)}</td>
-                    <td className="px-3 py-3 text-right font-mono text-emerald-700 whitespace-nowrap">{FT(r.halasBev)}</td>
-                    <td className="px-3 py-3 text-right font-mono text-emerald-700 whitespace-nowrap">{FT(r.bufeBev)}</td>
+                    {showLegacy && <td className="px-3 py-3 text-right font-mono text-emerald-700 whitespace-nowrap">{FT(r.halasBev)}</td>}
+                    {showLegacy && <td className="px-3 py-3 text-right font-mono text-emerald-700 whitespace-nowrap">{FT(r.bufeBev)}</td>}
+                    {showNew && <td className="px-3 py-3 text-right font-mono text-emerald-700 whitespace-nowrap">{FT(r.ujBev)}</td>}
                     <td className="px-4 py-3 text-right font-mono font-bold text-emerald-800 whitespace-nowrap border-r border-slate-100">{FT(osszBev)}</td>
                     <td className="px-3 py-3 text-right font-mono text-red-600 whitespace-nowrap">{FT(r.kpKiad)}</td>
                     <td className="px-3 py-3 text-right font-mono text-red-600 whitespace-nowrap">{FT(r.bkKiad)}</td>
@@ -101,8 +107,9 @@ export function RevenueExpenseBlock({ rows }: Props) {
             <tfoot className="bg-slate-50 border-t-2 border-slate-300">
               <tr>
                 <td className="px-5 py-3 font-bold text-slate-700 uppercase text-xs tracking-wider">Összesen</td>
-                <td className="px-3 py-3 text-right font-mono font-bold text-emerald-700 whitespace-nowrap">{FT(tot.halasBev)}</td>
-                <td className="px-3 py-3 text-right font-mono font-bold text-emerald-700 whitespace-nowrap">{FT(tot.bufeBev)}</td>
+                {showLegacy && <td className="px-3 py-3 text-right font-mono font-bold text-emerald-700 whitespace-nowrap">{FT(tot.halasBev)}</td>}
+                {showLegacy && <td className="px-3 py-3 text-right font-mono font-bold text-emerald-700 whitespace-nowrap">{FT(tot.bufeBev)}</td>}
+                {showNew && <td className="px-3 py-3 text-right font-mono font-bold text-emerald-700 whitespace-nowrap">{FT(tot.ujBev)}</td>}
                 <td className="px-4 py-3 text-right font-mono font-bold text-emerald-800 whitespace-nowrap border-r border-slate-200">{FT(totOsszBev)}</td>
                 <td className="px-3 py-3 text-right font-mono font-bold text-red-600 whitespace-nowrap">{FT(tot.kpKiad)}</td>
                 <td className="px-3 py-3 text-right font-mono font-bold text-red-600 whitespace-nowrap">{FT(tot.bkKiad)}</td>

@@ -17,6 +17,7 @@ import { CashTransactionTable } from '@/modules/cash/components/CashTransactionT
 import { ReconciliationBlock } from '@/modules/cash/components/ReconciliationBlock'
 import { MonthlyBreakdownBlock } from '@/modules/cash/components/MonthlyBreakdownBlock'
 import { RevenueExpenseBlock } from '@/modules/cash/components/RevenueExpenseBlock'
+import { REVENUE_COLUMNS, halasRevenue, bufeRevenue, newRegisterRevenue } from '@/modules/daily/lib/registers'
 
 export const dynamic = 'force-dynamic'
 
@@ -42,7 +43,7 @@ export default async function PenztarPage() {
       .from('cash_transactions')
       .select('id, type, amount'),
     (supabase.from('daily_closings') as any)
-      .select('date, halas_pg_cash, bufe_pg_cash, member_loan, halas_27, halas_18, halas_am, bufe_27, bufe_5, bufe_am')
+      .select(`date, halas_pg_cash, bufe_pg_cash, reg_pg_cash, member_loan, ${REVENUE_COLUMNS}`)
       .eq('status', 'final'),
     // Egyeztetéshez + havi bontáshoz + eredménykimutatáshoz: összes vásárlás
     (supabase.from('purchases') as any)
@@ -70,7 +71,7 @@ export default async function PenztarPage() {
 
   // Forrás 2: daily_closings (final) — napi KP PG bevétel
   const dailyKpInflow = closings
-    .reduce((sum: number, d: any) => sum + (d.halas_pg_cash || 0) + (d.bufe_pg_cash || 0), 0)
+    .reduce((sum: number, d: any) => sum + (d.halas_pg_cash || 0) + (d.bufe_pg_cash || 0) + (d.reg_pg_cash || 0), 0)
 
   // Forrás 3: daily_closings (final) — tagi kölcsön
   const dailyLoanInflow = closings
@@ -99,7 +100,7 @@ export default async function PenztarPage() {
   for (const d of closings) {
     const month = d.date.slice(0, 7)
     const row = getOrCreate(month)
-    row.pgKp += (d.halas_pg_cash || 0) + (d.bufe_pg_cash || 0)
+    row.pgKp += (d.halas_pg_cash || 0) + (d.bufe_pg_cash || 0) + (d.reg_pg_cash || 0)
     row.memberLoan += d.member_loan || 0
   }
 
@@ -124,8 +125,9 @@ export default async function PenztarPage() {
   // ============================================================
   type RevExpRow = {
     month: string
-    halasBev: number   // halas_27+18+am fillér
-    bufeBev: number    // bufe_27+5+am fillér
+    halasBev: number   // halas_* ÁFA bontás összege, fillér
+    bufeBev: number    // bufe_* ÁFA bontás összege, fillér
+    ujBev: number      // reg_* (új gép) ÁFA bontás összege, fillér
     kpKiad: number     // purchases cash bruttó fillér
     bkKiad: number     // purchases card bruttó fillér
     utKiad: number     // purchases bank_transfer bruttó fillér
@@ -133,15 +135,16 @@ export default async function PenztarPage() {
 
   const revExpMap = new Map<string, RevExpRow>()
   const getRevExp = (month: string): RevExpRow => {
-    if (!revExpMap.has(month)) revExpMap.set(month, { month, halasBev: 0, bufeBev: 0, kpKiad: 0, bkKiad: 0, utKiad: 0 })
+    if (!revExpMap.has(month)) revExpMap.set(month, { month, halasBev: 0, bufeBev: 0, ujBev: 0, kpKiad: 0, bkKiad: 0, utKiad: 0 })
     return revExpMap.get(month)!
   }
 
   for (const d of closings) {
     const month = (d.date as string).slice(0, 7)
     const r = getRevExp(month)
-    r.halasBev += (d.halas_27 || 0) + (d.halas_18 || 0) + (d.halas_am || 0)
-    r.bufeBev  += (d.bufe_27  || 0) + (d.bufe_5  || 0) + (d.bufe_am  || 0)
+    r.halasBev += halasRevenue(d)
+    r.bufeBev  += bufeRevenue(d)
+    r.ujBev    += newRegisterRevenue(d)
   }
 
   for (const p of allPurchases) {

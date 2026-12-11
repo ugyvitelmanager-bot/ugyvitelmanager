@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { formatCurrency } from '@/lib/finance'
 import { computeRunningHpBalance } from '@/modules/daily/lib/calculations'
+import { REVENUE_COLUMNS, totalRevenue } from '@/modules/daily/lib/registers'
 import Link from 'next/link'
 import {
   CalendarDays, TrendingUp, Wallet, AlertCircle,
@@ -39,13 +40,13 @@ export default async function DashboardPage() {
   ] = await Promise.all([
     // Mai nap zárása
     supabase.from('daily_closings')
-      .select('date, status, halas_27, halas_18, halas_am, bufe_27, bufe_5, bufe_am, halas_pg_cash, bufe_pg_cash, member_loan, petty_cash_movement, daily_closing_expenses(*)')
+      .select(`date, status, ${REVENUE_COLUMNS}, halas_pg_cash, bufe_pg_cash, reg_pg_cash, member_loan, petty_cash_movement, daily_closing_expenses(*)`)
       .eq('date', today)
       .maybeSingle(),
 
     // Aktuális hónap zárásai (bevétel)
     supabase.from('daily_closings')
-      .select('halas_27, halas_18, halas_am, bufe_27, bufe_5, bufe_am, halas_pg_cash, bufe_pg_cash, member_loan, petty_cash_movement, daily_closing_expenses(amount)')
+      .select(`${REVENUE_COLUMNS}, halas_pg_cash, bufe_pg_cash, reg_pg_cash, member_loan, petty_cash_movement, daily_closing_expenses(amount)`)
       .eq('status', 'final')
       .gte('date', monthStart)
       .lte('date', monthEnd),
@@ -65,7 +66,7 @@ export default async function DashboardPage() {
 
     // Utolsó 7 nap zárásai
     supabase.from('daily_closings')
-      .select('date, status, halas_27, halas_18, halas_am, bufe_27, bufe_5, bufe_am, daily_closing_expenses(amount)')
+      .select(`date, status, ${REVENUE_COLUMNS}, daily_closing_expenses(amount)`)
       .gte('date', sevenDaysAgo)
       .lte('date', today)
       .order('date', { ascending: false }),
@@ -87,14 +88,10 @@ export default async function DashboardPage() {
   ])
 
   // ── Mai PG bevétel ──────────────────────────────────────────
-  const todayPgRevenue = todayClosing
-    ? ((todayClosing.halas_27 || 0) + (todayClosing.halas_18 || 0) + (todayClosing.halas_am || 0) +
-       (todayClosing.bufe_27 || 0) + (todayClosing.bufe_5 || 0) + (todayClosing.bufe_am || 0))
-    : 0
+  const todayPgRevenue = todayClosing ? totalRevenue(todayClosing) : 0
 
   // ── Havi eredmény ───────────────────────────────────────────
-  const monthRevenue = (monthClosings || []).reduce((s, d) =>
-    s + (d.halas_27||0) + (d.halas_18||0) + (d.halas_am||0) + (d.bufe_27||0) + (d.bufe_5||0) + (d.bufe_am||0), 0)
+  const monthRevenue = (monthClosings || []).reduce((s, d) => s + totalRevenue(d), 0)
 
   const monthExpenses = (monthPurchases || []).reduce((s, p) =>
     s + (p.gross_amount ?? p.total_net ?? 0), 0)
@@ -119,7 +116,7 @@ export default async function DashboardPage() {
     // Slow fallback: teljes lánc-számítás régi adatokhoz
     const [{ data: allFinalClosings }, { data: allKpPurchases }] = await Promise.all([
       supabase.from('daily_closings')
-        .select('date, halas_pg_cash, bufe_pg_cash, member_loan, petty_cash_movement, daily_closing_expenses(amount)')
+        .select('date, halas_pg_cash, bufe_pg_cash, reg_pg_cash, member_loan, petty_cash_movement, daily_closing_expenses(amount)')
         .eq('status', 'final')
         .order('date', { ascending: true }),
       supabase.from('purchases')
@@ -232,9 +229,7 @@ export default async function DashboardPage() {
             <tbody className="divide-y divide-slate-100">
               {last7.map(date => {
                 const c = closingByDate[date]
-                const pgBev = c
-                  ? ((c.halas_27||0)+(c.halas_18||0)+(c.halas_am||0)+(c.bufe_27||0)+(c.bufe_5||0)+(c.bufe_am||0))
-                  : null
+                const pgBev = c ? totalRevenue(c) : null
                 const displayDate = new Date(date + 'T12:00:00').toLocaleDateString('hu-HU', {
                   month: 'short', day: 'numeric', weekday: 'short',
                 })

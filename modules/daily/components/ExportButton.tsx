@@ -62,7 +62,7 @@ export function ExportButton({ defaultYear, defaultMonth }: Props) {
             </div>
 
             <p className="text-[11px] text-slate-400 leading-snug">
-              Az export 2 lapot tartalmaz: <strong>ÁFA bontás</strong> (halas + büfé, adónem szerint) és <strong>fizetési módok</strong> (bankkártya / készpénz naponta).
+              Lapok: <strong>ÁFA bontás</strong> (adónem szerint) és <strong>fizetési módok</strong> (bankkártya / készpénz naponta), a régi gépekre és az új gépre külön. A váltáson átnyúló időszaknál napi összesítő is készül.
             </p>
 
             <a

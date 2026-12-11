@@ -7,12 +7,15 @@ import { Save, CheckCircle, ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-
 
 import { calculateDailySummary, EMPTY_FORM_DATA } from '../lib/calculations'
 import { CLOSING_STATUS_LABELS, CLOSING_STATUS_BADGE } from '../lib/labels'
+import { isNewRegisterDate, hasLegacyRegisterData, hasNewRegisterData } from '../lib/registers'
 import { saveDailyClosing } from '../actions'
 import type { DailyClosingFormData, DailyClosingStatus, CashPurchaseRecord } from '../types'
 
 import { HalasPgBlock }      from './HalasPgBlock'
 import { BufePgBlock }       from './BufePgBlock'
 import { TerminalBlock }     from './TerminalBlock'
+import { NewRegisterBlock }  from './NewRegisterBlock'
+import { NewTerminalBlock }  from './NewTerminalBlock'
 import { CashPurchasesBlock } from './CashPurchasesBlock'
 import { OtherExpensesBlock } from './OtherExpensesBlock'
 import { TagiKolcsonBlock }  from './TagiKolcsonBlock'
@@ -43,6 +46,15 @@ export function DailyReportForm({
   const [formData, setFormData] = useState<DailyClosingFormData>(initialData)
   const [status, setStatus] = useState<DailyClosingStatus>(initialStatus)
   const [isSaving, setIsSaving] = useState(false)
+
+  // A nap dátuma dönti el, melyik gép blokkjai látszanak. Ha a másik gép mezőiben
+  // is van mentett adat, azt is mutatjuk (initialData: gépelés közben ne tűnjön el).
+  const isNewDate = isNewRegisterDate(date)
+  const hasOtherRegisterData = isNewDate
+    ? hasLegacyRegisterData(initialData)
+    : hasNewRegisterData(initialData)
+  const showLegacy = !isNewDate || hasOtherRegisterData
+  const showNew = isNewDate || hasOtherRegisterData
 
   // KP beszerzések összege Forintban — bruttó ha van, fallback nettó
   const cashPurchasesTotalFt = useMemo(
@@ -132,39 +144,71 @@ export function DailyReportForm({
         </div>
       </div>
 
-      {/* PG blokkok */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-        <HalasPgBlock
-          halas_27={formData.halas_27}
-          halas_18={formData.halas_18}
-          halas_5={formData.halas_5}
-          halas_am={formData.halas_am}
-          halas_pg_cash={formData.halas_pg_cash}
-          halas_pg_card={formData.halas_pg_card}
-          total={summary.halas_pg_total}
-          onChange={update}
-        />
-        <BufePgBlock
-          bufe_27={formData.bufe_27}
-          bufe_18={formData.bufe_18}
-          bufe_5={formData.bufe_5}
-          bufe_am={formData.bufe_am}
-          bufe_pg_cash={formData.bufe_pg_cash}
-          bufe_pg_card={formData.bufe_pg_card}
-          total={summary.bufe_pg_total}
-          onChange={update}
-        />
-      </div>
+      {hasOtherRegisterData && (
+        <div className="rounded-lg bg-amber-50 border border-amber-300 px-4 py-3 text-sm text-amber-800">
+          ⚠ Ezen a napon a {isNewDate ? 'régi pénztárgépek' : 'új pénztárgép'} mezőiben is van adat.
+          Mindkettő beleszámít az összesítőbe — ellenőrizd, hogy nem szerepel-e kétszer.
+        </div>
+      )}
 
-      {/* Terminál blokk */}
-      <TerminalBlock
-        halas_terminal_card={formData.halas_terminal_card}
-        bufe_terminal_card={formData.bufe_terminal_card}
-        halas_pg_card={formData.halas_pg_card}
-        bufe_pg_card={formData.bufe_pg_card}
-        total_bk={summary.total_bk}
-        onChange={update}
-      />
+      {/* Régi gépek (Halas + Büfé) */}
+      {showLegacy && (
+        <>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <HalasPgBlock
+              halas_27={formData.halas_27}
+              halas_18={formData.halas_18}
+              halas_5={formData.halas_5}
+              halas_am={formData.halas_am}
+              halas_pg_cash={formData.halas_pg_cash}
+              halas_pg_card={formData.halas_pg_card}
+              total={summary.halas_pg_total}
+              onChange={update}
+            />
+            <BufePgBlock
+              bufe_27={formData.bufe_27}
+              bufe_18={formData.bufe_18}
+              bufe_5={formData.bufe_5}
+              bufe_am={formData.bufe_am}
+              bufe_pg_cash={formData.bufe_pg_cash}
+              bufe_pg_card={formData.bufe_pg_card}
+              total={summary.bufe_pg_total}
+              onChange={update}
+            />
+          </div>
+
+          {/* Terminál blokk */}
+          <TerminalBlock
+            halas_terminal_card={formData.halas_terminal_card}
+            bufe_terminal_card={formData.bufe_terminal_card}
+            halas_pg_card={formData.halas_pg_card}
+            bufe_pg_card={formData.bufe_pg_card}
+            total_bk={formData.halas_terminal_card + formData.bufe_terminal_card}
+            onChange={update}
+          />
+        </>
+      )}
+
+      {/* Új pénztárgép */}
+      {showNew && (
+        <>
+          <NewRegisterBlock
+            reg_27={formData.reg_27}
+            reg_18={formData.reg_18}
+            reg_5={formData.reg_5}
+            reg_am={formData.reg_am}
+            reg_pg_cash={formData.reg_pg_cash}
+            reg_pg_card={formData.reg_pg_card}
+            total={summary.reg_pg_total}
+            onChange={update}
+          />
+          <NewTerminalBlock
+            reg_terminal_card={formData.reg_terminal_card}
+            reg_pg_card={formData.reg_pg_card}
+            onChange={update}
+          />
+        </>
+      )}
 
       {/* KP beszerzések */}
       <CashPurchasesBlock
