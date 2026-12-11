@@ -1,6 +1,6 @@
 import { createClient } from '@/lib/supabase/server'
 import { formatCurrency } from '@/lib/finance'
-import { computeRunningHpBalance } from '@/modules/daily/lib/calculations'
+import { getCashBalanceAsOf } from '@/modules/daily/lib/cashBalance'
 import { REVENUE_COLUMNS, totalRevenue } from '@/modules/daily/lib/registers'
 import Link from 'next/link'
 import {
@@ -36,7 +36,7 @@ export default async function DashboardPage() {
     { data: openInvoices },
     { data: recentClosings },
     { data: recentPurchases },
-    { data: latestFinalClosingForBalance },
+    hpBalance,
   ] = await Promise.all([
     // Mai nap zárása
     supabase.from('daily_closings')
@@ -78,13 +78,8 @@ export default async function DashboardPage() {
       .order('created_at', { ascending: false })
       .limit(8),
 
-    // Fast path: legutóbbi final zárás tárolt HP egyenlege (O(1))
-    supabase.from('daily_closings')
-      .select('expected_cash_closing')
-      .eq('status', 'final')
-      .order('date', { ascending: false })
-      .limit(1)
-      .maybeSingle(),
+    // Házipénztár: mai napig érvényes egyenleg
+    getCashBalanceAsOf(supabase, today),
   ])
 
   // ── Mai PG bevétel ──────────────────────────────────────────
@@ -104,31 +99,6 @@ export default async function DashboardPage() {
 
   // Lejárt (due_date < today)
   const overdueCount = openList.filter((p) => p.due_date && p.due_date < today).length
-
-  // ── Házipénztár gördülő egyenleg ────────────────────────────
-  let hpBalance: number
-  const storedBalance = latestFinalClosingForBalance?.expected_cash_closing
-
-  if (storedBalance != null) {
-    // Fast path: tárolt érték (O(1))
-    hpBalance = Math.round(storedBalance / 100)
-  } else {
-    // Slow fallback: teljes lánc-számítás régi adatokhoz
-    const [{ data: allFinalClosings }, { data: allKpPurchases }] = await Promise.all([
-      supabase.from('daily_closings')
-        .select('date, halas_pg_cash, bufe_pg_cash, reg_pg_cash, member_loan, petty_cash_movement, daily_closing_expenses(amount)')
-        .eq('status', 'final')
-        .order('date', { ascending: true }),
-      supabase.from('purchases')
-        .select('date, gross_amount, total_net')
-        .in('payment_method', ['cash']),
-    ])
-    const kpByDate: Record<string, number> = {}
-    for (const p of allKpPurchases || []) {
-      kpByDate[p.date] = (kpByDate[p.date] || 0) + Math.round((p.gross_amount ?? p.total_net ?? 0) / 100)
-    }
-    hpBalance = computeRunningHpBalance((allFinalClosings as any[]) || [], kpByDate)
-  }
 
   // ── Utolsó 7 nap sorai ──────────────────────────────────────
   const recentList = recentClosings || []
@@ -195,7 +165,7 @@ export default async function DashboardPage() {
           <div className={`text-2xl font-black ${hpBalance >= 0 ? 'text-slate-900' : 'text-red-600'}`}>
             {hpBalance >= 0 ? '' : ''}{new Intl.NumberFormat('hu-HU', { maximumFractionDigits: 0 }).format(hpBalance)} Ft
           </div>
-          <div className="mt-2 text-[11px] text-slate-400">Gördülő egyenleg az összes zárás alapján</div>
+          <div className="mt-2 text-[11px] text-slate-400">Mai állás a zárások és KP beszerzések alapján</div>
         </Link>
 
         {/* Nyitott számlák */}

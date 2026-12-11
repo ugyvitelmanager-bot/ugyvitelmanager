@@ -339,7 +339,7 @@ CREATE TABLE daily_closings (
   petty_cash_movement   INTEGER     NOT NULL DEFAULT 0,
   petty_cash_note       TEXT,
 
-  -- Várható KP záróállás mentve záráskor (fillér). NULL = régi adat (20260525)
+  -- ELAVULT (20261211b): az egyenleget a daily_cash_balance nézet számolja, a kód nem írja
   expected_cash_closing BIGINT,
 
   -- Meta
@@ -366,6 +366,37 @@ CREATE TABLE daily_closing_expenses (
 
 CREATE INDEX IF NOT EXISTS idx_daily_closing_expenses_closing
   ON daily_closing_expenses (daily_closing_id);
+
+-- Házipénztár egyenleg nézet (20261211b)
+CREATE OR REPLACE VIEW public.daily_cash_balance
+WITH (security_invoker = true) AS
+WITH movements AS (
+  SELECT
+    c.date,
+      round((c.halas_pg_cash::bigint + c.bufe_pg_cash + c.reg_pg_cash) / 100.0)
+    + round(c.member_loan / 100.0)
+    - round(c.petty_cash_movement / 100.0)
+    - COALESCE((
+        SELECT sum(round(e.amount / 100.0))
+        FROM public.daily_closing_expenses e
+        WHERE e.daily_closing_id = c.id
+      ), 0) AS ft
+  FROM public.daily_closings c
+  UNION ALL
+  SELECT p.date, -round(COALESCE(p.gross_amount, p.total_net, 0) / 100.0)
+  FROM public.purchases p
+  WHERE p.payment_method = 'cash'
+),
+daily AS (
+  SELECT date, sum(ft) AS ft FROM movements GROUP BY date
+)
+SELECT
+  date,
+  (sum(ft) OVER (ORDER BY date) * 100)::bigint AS closing_balance
+FROM daily;
+
+REVOKE ALL ON public.daily_cash_balance FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON public.daily_cash_balance TO authenticated;
 
 -- ============================================================
 -- 5. BEVÉTELEK

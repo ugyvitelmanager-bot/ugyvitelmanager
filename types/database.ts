@@ -1439,7 +1439,13 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      daily_cash_balance: {
+        Row: {
+          closing_balance: number | null
+          date: string | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
       apply_purchase_line_items: {

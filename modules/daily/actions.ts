@@ -8,7 +8,7 @@ import type {
   CashPurchaseRecord,
 } from './types'
 import { CASH_PAYMENT_METHODS } from './lib/labels'
-import { calculateDailySummary, computeRunningHpBalance } from './lib/calculations'
+import { getOpeningCashBalance } from './lib/cashBalance'
 
 // ============================================================
 // Konverziós segédfüggvény (privát)
@@ -34,7 +34,7 @@ export async function getDailyClosing(date: string): Promise<{
 }> {
   const supabase = await createClient()
 
-  const [closingRes, purchasesRes, latestPrevStoredRes] = await Promise.all([
+  const [closingRes, purchasesRes, prevCashClosing] = await Promise.all([
     supabase.from('daily_closings')
       .select('*, daily_closing_expenses(*)')
       .eq('date', date)
@@ -43,42 +43,8 @@ export async function getDailyClosing(date: string): Promise<{
       .select('id, date, supplier_name, total_net, gross_amount, payment_method')
       .eq('date', date)
       .in('payment_method', CASH_PAYMENT_METHODS),
-    // Fast path: legutóbbi korábbi zárás tárolt egyenlege (O(1))
-    supabase.from('daily_closings')
-      .select('expected_cash_closing')
-      .lt('date', date)
-      .order('date', { ascending: false })
-      .limit(1)
-      .maybeSingle(),
+    getOpeningCashBalance(supabase, date),
   ])
-
-  let prevCashClosing: number
-
-  if (latestPrevStoredRes.data?.expected_cash_closing != null) {
-    // Fast path: tárolt érték alapján (O(1))
-    prevCashClosing = Math.round(latestPrevStoredRes.data.expected_cash_closing / 100)
-  } else {
-    // Slow path: teljes lánc-számítás (régi rekordokhoz, amíg nincs tárolt érték)
-    const [allPrevClosingsRes, allPrevPurchasesRes] = await Promise.all([
-      supabase.from('daily_closings')
-        .select('date, daily_closing_expenses(*), halas_pg_cash, bufe_pg_cash, reg_pg_cash, member_loan, petty_cash_movement')
-        .lt('date', date)
-        .order('date', { ascending: true }),
-      supabase.from('purchases')
-        .select('date, total_net, gross_amount')
-        .lt('date', date)
-        .in('payment_method', CASH_PAYMENT_METHODS),
-    ])
-    const prevPurchasesByDate: Record<string, number> = {}
-    for (const p of allPrevPurchasesRes.data || []) {
-      const amountFiller = p.gross_amount ?? p.total_net ?? 0
-      prevPurchasesByDate[p.date] = (prevPurchasesByDate[p.date] || 0) + Math.round(amountFiller / 100)
-    }
-    prevCashClosing = computeRunningHpBalance(
-      (allPrevClosingsRes.data as any[]) || [],
-      prevPurchasesByDate,
-    )
-  }
 
   return {
     closing: closingRes.data || null,
@@ -139,55 +105,6 @@ export async function saveDailyClosing(
     const supabase = await createClient()
     const { expenses, ...fields } = formData
 
-    // ── Expected cash closing kiszámítása ────────────────────
-    // 1. Előző nap nyitóállása: tárolt érték ha van (O(1)), különben lánc (O(N))
-    const { data: prevStoredRow } = await supabase.from('daily_closings')
-      .select('expected_cash_closing')
-      .lt('date', date)
-      .order('date', { ascending: false })
-      .limit(1)
-      .maybeSingle()
-
-    let openingFt: number
-    if (prevStoredRow?.expected_cash_closing != null) {
-      openingFt = Math.round(prevStoredRow.expected_cash_closing / 100)
-    } else {
-      // Fallback: teljes lánc-számítás (régi rekordokhoz)
-      const [allPrevClosingsRes, allPrevPurchasesRes] = await Promise.all([
-        supabase.from('daily_closings')
-          .select('date, daily_closing_expenses(*), halas_pg_cash, bufe_pg_cash, reg_pg_cash, member_loan, petty_cash_movement')
-          .lt('date', date)
-          .order('date', { ascending: true }),
-        supabase.from('purchases')
-          .select('date, total_net, gross_amount')
-          .lt('date', date)
-          .in('payment_method', CASH_PAYMENT_METHODS),
-      ])
-      const prevByDate: Record<string, number> = {}
-      for (const p of allPrevPurchasesRes.data || []) {
-        const amt = p.gross_amount ?? p.total_net ?? 0
-        prevByDate[p.date] = (prevByDate[p.date] || 0) + Math.round(amt / 100)
-      }
-      openingFt = computeRunningHpBalance(
-        (allPrevClosingsRes.data as any[]) || [],
-        prevByDate,
-      )
-    }
-
-    // 2. Mai KP vásárlások összege (bruttó ha van, fallback nettó)
-    const { data: todayPurchasesRes } = await supabase.from('purchases')
-      .select('gross_amount, total_net')
-      .eq('date', date)
-      .in('payment_method', CASH_PAYMENT_METHODS)
-
-    const cashPurchasesFt = (todayPurchasesRes || []).reduce(
-      (s, p) => s + Math.round((p.gross_amount ?? p.total_net ?? 0) / 100), 0,
-    )
-
-    // 3. Kiszámítás és konverzió fillérbe (mentéshez)
-    const summary = calculateDailySummary(formData, cashPurchasesFt, openingFt)
-    const expectedCashClosingFiller = Math.round(summary.expected_cash_closing * 100)
-
     // Upsert a fő rekordot (Forint → fillér)
     const { data: closing, error: closingError } = await supabase.from('daily_closings')
       .upsert(
@@ -220,7 +137,6 @@ export async function saveDailyClosing(
           petty_cash_note:     fields.petty_cash_note.trim() || null,
           notes:                  fields.notes.trim() || null,
           status,
-          expected_cash_closing:  expectedCashClosingFiller,
           updated_at:             new Date().toISOString(),
         },
         { onConflict: 'date' }
