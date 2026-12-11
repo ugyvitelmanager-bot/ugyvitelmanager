@@ -1,36 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
 import ExcelJS from 'exceljs'
 import { createClient } from '@/lib/supabase/server'
+import {
+  REQUIRED_COLUMNS, headerMap, invoiceKey, markDuplicates, parseInvoiceSheet,
+} from '@/modules/purchases/lib/invoiceImport'
+import { findExistingInvoiceKeys } from '@/modules/purchases/lib/existingInvoices'
 
-export interface ParsedInvoiceRow {
-  invoiceNumber: string
-  supplierName: string
-  performanceDate: string   // purchases.date is based on this
-  invoiceDate: string
-  dueDate: string
-  netAmount: number         // Ft (rounded)
-  vatAmount: number         // Ft (rounded)
-  grossAmount: number       // Ft (rounded)
-  paymentMethod: 'cash' | 'bank_transfer' | 'card'
-  paymentMethodRaw: string  // original value for warning display
-  isUnknownPayment: boolean
-}
-
-function isoDate(val: any): string {
-  if (!val) return ''
-  if (val instanceof Date) return val.toISOString().split('T')[0]
-  if (typeof val === 'string' && val.includes('T')) return val.split('T')[0]
-  return String(val).slice(0, 10)
-}
-
-function mapPayment(raw: string): { method: 'cash' | 'bank_transfer' | 'card'; isUnknown: boolean } {
-  const s = (raw ?? '').toLowerCase()
-  if (s.includes('készpénz') || s === 'kp') return { method: 'cash', isUnknown: false }
-  if (s.includes('átutalás') || s.includes('utalás')) return { method: 'bank_transfer', isUnknown: false }
-  if (s.includes('bankkártya') || s.includes('kártya') || s.includes('card')) return { method: 'card', isUnknown: false }
-  // ismeretlen, egyéb → bank_transfer, jelöljük
-  return { method: 'bank_transfer', isUnknown: true }
-}
 
 export async function POST(request: NextRequest) {
   const supabase = await createClient()
@@ -57,48 +32,28 @@ export async function POST(request: NextRequest) {
   const ws = wb.worksheets[0]
   if (!ws) return NextResponse.json({ error: 'A fájlban nincs munkalap.' }, { status: 400 })
 
-  // Fejléc sor → oszlop index map
-  const hdr: Record<string, number> = {}
-  ws.getRow(1).eachCell((cell, col) => { hdr[String(cell.value).trim()] = col })
-
-  const required = ['Számlaszám', 'Kiállító', 'Teljesítés', 'Kelt', 'Fiz.határidő', 'Nettó', 'Áfa', 'Bruttó', 'Fiz.mód', 'Típus']
-  const missing = required.filter(h => !hdr[h])
+  const hdr = headerMap(ws)
+  const missing = REQUIRED_COLUMNS.filter(h => !hdr[h])
   if (missing.length > 0) {
     return NextResponse.json({ error: `Hiányzó oszlopok: ${missing.join(', ')}` }, { status: 422 })
   }
 
-  const rows: ParsedInvoiceRow[] = []
+  const { rows: parsed, cancellations } = parseInvoiceSheet(ws)
 
-  ws.eachRow((row, rn) => {
-    if (rn === 1) return
+  let existing: Set<string>
+  try {
+    existing = await findExistingInvoiceKeys(supabase, [
+      ...parsed.map((r) => r.invoiceNumber),
+      ...cancellations.map((c) => c.invoiceNumber),
+    ])
+  } catch {
+    return NextResponse.json({ error: 'A meglévő számlák ellenőrzése nem sikerült. Próbáld újra.' }, { status: 500 })
+  }
 
-    const type = String(row.getCell(hdr['Típus'])?.value ?? '').trim()
-    const ACCEPTED_TYPES = ['Számla', 'Elektronikus számla', 'Helyesbítő számla']
-    if (!ACCEPTED_TYPES.includes(type)) return  // Sztornó, összesítő sorok: kihagyás
+  const rows = markDuplicates(parsed, existing)
+  // Sztornózott, de korábban már feltöltött számlák: ezeket kézzel kell törölni
+  const cancelledUploaded = cancellations.filter((c) =>
+    existing.has(invoiceKey(c.supplierName, c.invoiceNumber)))
 
-    const supplierName = String(row.getCell(hdr['Kiállító'])?.value ?? '').trim()
-    if (!supplierName) return
-
-    const grossAmount = Math.round(Number(row.getCell(hdr['Bruttó'])?.value) || 0)
-    if (grossAmount === 0) return  // Pontosan 0: kihagyás; negatív (helyesbítő) OK
-
-    const paymentMethodRaw = String(row.getCell(hdr['Fiz.mód'])?.value ?? '').trim()
-    const { method, isUnknown } = mapPayment(paymentMethodRaw)
-
-    rows.push({
-      invoiceNumber:   String(row.getCell(hdr['Számlaszám'])?.value ?? '').trim(),
-      supplierName,
-      performanceDate: isoDate(row.getCell(hdr['Teljesítés'])?.value),
-      invoiceDate:     isoDate(row.getCell(hdr['Kelt'])?.value),
-      dueDate:         isoDate(row.getCell(hdr['Fiz.határidő'])?.value),
-      netAmount:       Math.round(Number(row.getCell(hdr['Nettó'])?.value) || 0),
-      vatAmount:       Math.round(Number(row.getCell(hdr['Áfa'])?.value) || 0),
-      grossAmount,
-      paymentMethod:    method,
-      paymentMethodRaw,
-      isUnknownPayment: isUnknown,
-    })
-  })
-
-  return NextResponse.json({ rows, total: rows.length })
+  return NextResponse.json({ rows, total: rows.length, cancelledUploaded })
 }

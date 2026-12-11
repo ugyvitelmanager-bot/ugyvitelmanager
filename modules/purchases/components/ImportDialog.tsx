@@ -13,18 +13,17 @@ import { Button } from '@/components/ui/button'
 import { Upload, FileSpreadsheet, AlertTriangle, CheckCircle2, RefreshCw, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { importPurchaseHeaders } from '../actions'
-import type { ParsedInvoiceRow } from '@/app/api/import/szamlak/route'
+import type { ParsedInvoiceRow, Cancellation } from '../lib/invoiceImport'
 
-type EditableRow = ParsedInvoiceRow & { selected: boolean; isDuplicate: boolean }
+type EditableRow = ParsedInvoiceRow & { selected: boolean }
+
+// Duplikátum és sztornózott számla nem jelölhető ki
+const isBlocked = (r: ParsedInvoiceRow) => r.isDuplicate || r.isCancelled
 
 const FT = (n: number) =>
   new Intl.NumberFormat('hu-HU', { maximumFractionDigits: 0 }).format(n) + ' Ft'
 
-interface Props {
-  existingInvoiceNumbers: Set<string>
-}
-
-export function ImportDialog({ existingInvoiceNumbers }: Props) {
+export function ImportDialog() {
   const router = useRouter()
   const fileRef = useRef<HTMLInputElement>(null)
 
@@ -32,10 +31,12 @@ export function ImportDialog({ existingInvoiceNumbers }: Props) {
   const [isParsing, setIsParsing] = useState(false)
   const [isImporting, setIsImporting] = useState(false)
   const [rows, setRows]           = useState<EditableRow[]>([])
+  const [cancelledUploaded, setCancelledUploaded] = useState<Cancellation[]>([])
   const [result, setResult]       = useState<{ imported: number; errors: string[] } | null>(null)
 
   const reset = () => {
     setRows([])
+    setCancelledUploaded([])
     setResult(null)
     if (fileRef.current) fileRef.current.value = ''
   }
@@ -48,6 +49,7 @@ export function ImportDialog({ existingInvoiceNumbers }: Props) {
   const handleFile = async (file: File) => {
     setIsParsing(true)
     setRows([])
+    setCancelledUploaded([])
     setResult(null)
     try {
       const form = new FormData()
@@ -55,10 +57,8 @@ export function ImportDialog({ existingInvoiceNumbers }: Props) {
       const res = await fetch('/api/import/szamlak', { method: 'POST', body: form })
       const json = await res.json()
       if (!res.ok) { toast.error(json.error ?? 'Parse hiba'); return }
-      setRows((json.rows as ParsedInvoiceRow[]).map(r => {
-        const isDuplicate = !!r.invoiceNumber && existingInvoiceNumbers.has(r.invoiceNumber)
-        return { ...r, selected: !isDuplicate, isDuplicate }
-      }))
+      setRows((json.rows as ParsedInvoiceRow[]).map(r => ({ ...r, selected: !isBlocked(r) })))
+      setCancelledUploaded(json.cancelledUploaded as Cancellation[])
       toast.success(`${json.total} számla beolvasva`)
     } catch {
       toast.error('Fájl feldolgozási hiba')
@@ -68,7 +68,7 @@ export function ImportDialog({ existingInvoiceNumbers }: Props) {
   }
 
   const toggleAll = (val: boolean) =>
-    setRows(prev => prev.map(r => ({ ...r, selected: val })))
+    setRows(prev => prev.map(r => ({ ...r, selected: val && !isBlocked(r) })))
 
   const toggleRow = (i: number) =>
     setRows(prev => prev.map((r, idx) => idx === i ? { ...r, selected: !r.selected } : r))
@@ -78,6 +78,8 @@ export function ImportDialog({ existingInvoiceNumbers }: Props) {
 
   const selectedRows   = rows.filter(r => r.selected)
   const duplicateCount = rows.filter(r => r.isDuplicate).length
+  const cancelledCount = rows.filter(r => r.isCancelled).length
+  const hasPreview = rows.length > 0 || cancelledUploaded.length > 0
 
   const handleImport = async () => {
     if (selectedRows.length === 0) { toast.error('Nincs kijelölt sor'); return }
@@ -109,7 +111,7 @@ export function ImportDialog({ existingInvoiceNumbers }: Props) {
     }
   }
 
-  const allSelected = rows.length > 0 && rows.every(r => r.selected)
+  const allSelected = selectedRows.length > 0 && rows.every(r => r.selected || isBlocked(r))
   const unknownCount = selectedRows.filter(r => r.isUnknownPayment).length
 
   return (
@@ -156,7 +158,7 @@ export function ImportDialog({ existingInvoiceNumbers }: Props) {
         )}
 
         {/* File picker — no file yet */}
-        {!result && rows.length === 0 && (
+        {!result && !hasPreview && (
           <div className="flex-1 flex flex-col items-center justify-center gap-4 py-10">
             {isParsing ? (
               <div className="flex items-center gap-3 text-slate-500">
@@ -193,13 +195,22 @@ export function ImportDialog({ existingInvoiceNumbers }: Props) {
         )}
 
         {/* Preview table */}
-        {!result && rows.length > 0 && (
+        {!result && hasPreview && (
           <>
             {/* Warning bar */}
             {unknownCount > 0 && (
               <div className="flex items-center gap-2 px-3 py-2 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-800 shrink-0">
                 <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
                 <span><strong>{unknownCount} sornál</strong> ismeretlen fizetési mód — alapértelmezett: Banki utalás. Ellenőrizd és módosítsd az alábbi táblában.</span>
+              </div>
+            )}
+
+            {cancelledUploaded.length > 0 && (
+              <div className="px-3 py-2 bg-red-50 border border-red-200 rounded-lg text-xs text-red-800 shrink-0 max-h-28 overflow-y-auto">
+                <p className="font-bold mb-1">Ezeket sztornózták, de már fent vannak. Töröld őket a beszerzések közül:</p>
+                {cancelledUploaded.map((c, i) => (
+                  <p key={i}>{c.supplierName}: <span className="font-mono">{c.invoiceNumber}</span> (sztornó: {c.stornoNumber})</p>
+                ))}
               </div>
             )}
 
@@ -233,7 +244,7 @@ export function ImportDialog({ existingInvoiceNumbers }: Props) {
                       className={`border-b last:border-0 ${
                         !row.selected
                           ? 'opacity-40 bg-slate-50'
-                          : row.isDuplicate
+                          : isBlocked(row)
                           ? 'bg-slate-50'
                           : row.isUnknownPayment
                           ? 'bg-amber-50'
@@ -245,6 +256,7 @@ export function ImportDialog({ existingInvoiceNumbers }: Props) {
                           type="checkbox"
                           checked={row.selected}
                           onChange={() => toggleRow(i)}
+                          disabled={isBlocked(row)}
                           className="w-3.5 h-3.5"
                         />
                       </td>
@@ -252,6 +264,9 @@ export function ImportDialog({ existingInvoiceNumbers }: Props) {
                         <span className="font-mono text-slate-600">{row.invoiceNumber || '—'}</span>
                         {row.isDuplicate && (
                           <span className="ml-1.5 px-1 py-0.5 rounded text-[9px] font-bold bg-slate-200 text-slate-500">Már létezik</span>
+                        )}
+                        {row.isCancelled && (
+                          <span className="ml-1.5 px-1 py-0.5 rounded text-[9px] font-bold bg-red-100 text-red-700">Sztornózva</span>
                         )}
                       </td>
                       <td className="px-2 py-1.5 font-medium text-slate-800 max-w-[200px] truncate">{row.supplierName}</td>
@@ -290,7 +305,10 @@ export function ImportDialog({ existingInvoiceNumbers }: Props) {
               <div className="text-xs text-slate-500">
                 <span className="font-semibold text-slate-700">{selectedRows.length}</span> / {rows.length} kijelölve
                 {duplicateCount > 0 && (
-                  <span className="ml-2 text-slate-400">· <span className="font-medium text-slate-500">{duplicateCount} már létező</span> (kipipálatlan)</span>
+                  <span className="ml-2 text-slate-400">· <span className="font-medium text-slate-500">{duplicateCount} már létező</span> (kimarad)</span>
+                )}
+                {cancelledCount > 0 && (
+                  <span className="ml-2 text-red-600">· <span className="font-medium">{cancelledCount} sztornózott</span> (kimarad)</span>
                 )}
                 {selectedRows.length > 0 && (
                   <span className="ml-2 text-slate-400">

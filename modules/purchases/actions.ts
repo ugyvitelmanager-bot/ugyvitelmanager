@@ -1,5 +1,7 @@
 'use server'
 
+import { invoiceKey } from './lib/invoiceImport'
+import { findExistingInvoiceKeys } from './lib/existingInvoices'
 import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
 import type { Database } from '@/types'
@@ -216,8 +218,19 @@ export async function importPurchaseHeaders(
   let imported = 0
   const errors: string[] = []
 
+  // Szerveroldali duplikátum-szűrés: a felület jelölésétől függetlenül
+  let existing: Set<string>
+  try {
+    existing = await findExistingInvoiceKeys(supabase, rows.map((r) => r.invoiceNumber))
+  } catch {
+    return { imported: 0, errors: ['A meglévő számlák ellenőrzése nem sikerült, semmi nem került be.'] }
+  }
+
   for (const row of rows) {
     try {
+      const key = row.invoiceNumber ? invoiceKey(row.supplierName, row.invoiceNumber) : null
+      if (key && existing.has(key)) throw new Error('Már fent van, kihagyva')
+
       const date = row.performanceDate || row.invoiceDate || new Date().toISOString().split('T')[0]
 
       const { data: purchaseId, error } = await (supabase as any).rpc('record_purchase_header', {
@@ -234,6 +247,7 @@ export async function importPurchaseHeaders(
       })
 
       if (error || !purchaseId) throw error || new Error('Ismeretlen hiba')
+      if (key) existing.add(key)
 
       if (row.paymentMethod === 'cash') {
         const note = `Beszerzés: ${row.supplierName}${row.invoiceNumber ? ' (' + row.invoiceNumber + ')' : ''}`
