@@ -37,7 +37,9 @@ export interface DailyClosingFormData {
   reg_27: number
   reg_18: number
   reg_5: number
-  reg_am: number
+  reg_am: number   // D gyűjtő: AJT
+  reg_tam: number  // E gyűjtő: tárgyi adómentes
+  reg_atk: number  // E gyűjtő: áfa hatályán kívül
   // ÚJ pénztárgép fizetési mód bontás (PG szerint)
   reg_pg_cash: number
   reg_pg_card: number
@@ -80,6 +82,8 @@ export interface DailySummary {
   total_18: number
   total_5: number
   total_am: number
+  total_tam: number
+  total_atk: number
   // Kiadások (Forint)
   other_expenses_total: number
   cash_purchases_total: number

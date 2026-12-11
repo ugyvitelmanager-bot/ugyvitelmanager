@@ -18,7 +18,9 @@ export function KonyvelesiBlock({ summary }: Props) {
         <Row label="27% ÁFA összforgalom" value={summary.total_27} />
         <Row label="18% ÁFA összforgalom" value={summary.total_18} />
         <Row label="5% ÁFA összforgalom" value={summary.total_5} />
-        <Row label="AAM összforgalom" value={summary.total_am} />
+        <Row label="AAM / AJT összforgalom" value={summary.total_am} />
+        <Row label="TAM összforgalom" value={summary.total_tam} />
+        <Row label="ÁTK összforgalom" value={summary.total_atk} />
       </div>
 
       <div className="space-y-1 pt-3 border-t border-slate-200">

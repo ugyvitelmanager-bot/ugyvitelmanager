@@ -44,7 +44,8 @@ export default async function AfaPage() {
     const gross27Fil = (d.halas_27 || 0) + (d.bufe_27 || 0) + (d.reg_27 || 0)  // fillér
     const gross18Fil = (d.halas_18 || 0) + (d.bufe_18 || 0) + (d.reg_18 || 0)  // fillér
     const gross5Fil  = (d.halas_5  || 0) + (d.bufe_5  || 0) + (d.reg_5  || 0)  // fillér
-    const grossAmFil = (d.halas_am || 0) + (d.bufe_am || 0) + (d.reg_am || 0)  // fillér
+    const grossAmFil = (d.halas_am || 0) + (d.bufe_am || 0) + (d.reg_am || 0)
+      + (d.reg_tam || 0) + (d.reg_atk || 0)  // fillér, minden áfa nélküli forgalom
 
     const net27Fil = Math.round(gross27Fil * 100 / 127)
     const net18Fil = Math.round(gross18Fil * 100 / 118)

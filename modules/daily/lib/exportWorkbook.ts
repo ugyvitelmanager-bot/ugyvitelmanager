@@ -15,14 +15,14 @@ import {
 } from './registers'
 
 export const EXPORT_COLUMNS =
-  'date, halas_27, halas_18, halas_5, halas_am, halas_pg_cash, halas_pg_card, halas_terminal_card, bufe_27, bufe_18, bufe_5, bufe_am, bufe_pg_cash, bufe_pg_card, bufe_terminal_card, reg_27, reg_18, reg_5, reg_am, reg_pg_cash, reg_pg_card, reg_terminal_card'
+  'date, halas_27, halas_18, halas_5, halas_am, halas_pg_cash, halas_pg_card, halas_terminal_card, bufe_27, bufe_18, bufe_5, bufe_am, bufe_pg_cash, bufe_pg_card, bufe_terminal_card, reg_27, reg_18, reg_5, reg_am, reg_tam, reg_atk, reg_pg_cash, reg_pg_card, reg_terminal_card'
 
 type AmountKey =
   | 'halas_27' | 'halas_18' | 'halas_5' | 'halas_am'
   | 'halas_pg_cash' | 'halas_pg_card' | 'halas_terminal_card'
   | 'bufe_27' | 'bufe_18' | 'bufe_5' | 'bufe_am'
   | 'bufe_pg_cash' | 'bufe_pg_card' | 'bufe_terminal_card'
-  | 'reg_27' | 'reg_18' | 'reg_5' | 'reg_am'
+  | 'reg_27' | 'reg_18' | 'reg_5' | 'reg_am' | 'reg_tam' | 'reg_atk'
   | 'reg_pg_cash' | 'reg_pg_card' | 'reg_terminal_card'
 
 export type ExportRow = { date: string } & Partial<Record<AmountKey, number | null>>
@@ -143,10 +143,12 @@ export function buildAccountingWorkbook(rows: ExportRow[], from: string, to: str
 
   if (includeNew) {
     addSheet(wb, 'Új PG – ÁFA bontás', EMERALD, [
-      field('27%', 'reg_27'),
-      field('18%', 'reg_18'),
-      field('5%', 'reg_5'),
-      field('ÁM', 'reg_am'),
+      field('A: 5%', 'reg_5'),
+      field('B: 18%', 'reg_18'),
+      field('C: 27%', 'reg_27'),
+      field('D: AJT', 'reg_am'),
+      field('E: TAM', 'reg_tam'),
+      field('E: ÁTK', 'reg_atk'),
       { header: 'Napi Össz', value: (r) => ft(newRegisterRevenue(r)) },
     ], newRows, 15)
 
@@ -166,7 +168,9 @@ export function buildAccountingWorkbook(rows: ExportRow[], from: string, to: str
       rate('27%', ['halas_27', 'bufe_27', 'reg_27']),
       rate('18%', ['halas_18', 'bufe_18', 'reg_18']),
       rate('5%',  ['halas_5', 'bufe_5', 'reg_5']),
-      rate('ÁM',  ['halas_am', 'bufe_am', 'reg_am']),
+      rate('ÁM / AJT', ['halas_am', 'bufe_am', 'reg_am']),
+      rate('TAM', ['reg_tam']),
+      rate('ÁTK', ['reg_atk']),
       { header: 'Össz bevétel', value: (r) => ft(halasRevenue(r) + bufeRevenue(r) + newRegisterRevenue(r)) },
       rate('BK', ['halas_pg_card', 'bufe_pg_card', 'reg_pg_card']),
       rate('KP', ['halas_pg_cash', 'bufe_pg_cash', 'reg_pg_cash']),

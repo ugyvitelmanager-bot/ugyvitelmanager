@@ -327,6 +327,8 @@ CREATE TABLE daily_closings (
   reg_18                BIGINT      NOT NULL DEFAULT 0,
   reg_5                 BIGINT      NOT NULL DEFAULT 0,
   reg_am                BIGINT      NOT NULL DEFAULT 0,
+  reg_tam               BIGINT      NOT NULL DEFAULT 0,  -- (20261211c)
+  reg_atk               BIGINT      NOT NULL DEFAULT 0,  -- (20261211c)
   reg_pg_cash           BIGINT      NOT NULL DEFAULT 0,
   reg_pg_card           BIGINT      NOT NULL DEFAULT 0,
   reg_terminal_card     BIGINT      NOT NULL DEFAULT 0,

@@ -128,6 +128,8 @@ export async function saveDailyClosing(
           reg_18:              ftToFiller(fields.reg_18),
           reg_5:               ftToFiller(fields.reg_5),
           reg_am:              ftToFiller(fields.reg_am),
+          reg_tam:             ftToFiller(fields.reg_tam),
+          reg_atk:             ftToFiller(fields.reg_atk),
           reg_pg_cash:         ftToFiller(fields.reg_pg_cash),
           reg_pg_card:         ftToFiller(fields.reg_pg_card),
           reg_terminal_card:   ftToFiller(fields.reg_terminal_card),

@@ -41,6 +41,8 @@ export function calculateDailySummary(
   const total_18 = data.halas_18 + data.bufe_18 + data.reg_18
   const total_5  = data.halas_5  + data.bufe_5  + data.reg_5
   const total_am = data.halas_am + data.bufe_am + data.reg_am
+  const total_tam = data.reg_tam
+  const total_atk = data.reg_atk
 
   // Kiadások
   const other_expenses_total = data.expenses.reduce((sum, e) => sum + (e.amount || 0), 0)
@@ -77,6 +79,8 @@ export function calculateDailySummary(
     total_18,
     total_5,
     total_am,
+    total_tam,
+    total_atk,
     other_expenses_total,
     cash_purchases_total: cashPurchasesTotalFt,
     total_expenses,
@@ -120,6 +124,8 @@ export const EMPTY_FORM_DATA: DailyClosingFormData = {
   reg_18: 0,
   reg_5: 0,
   reg_am: 0,
+  reg_tam: 0,
+  reg_atk: 0,
   reg_pg_cash: 0,
   reg_pg_card: 0,
   reg_terminal_card: 0,

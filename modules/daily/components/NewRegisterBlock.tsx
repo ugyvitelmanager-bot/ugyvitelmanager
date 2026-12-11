@@ -1,7 +1,6 @@
 'use client'
 
 import { formatFt } from '../lib/calculations'
-import { VAT_RATE_LABELS } from '../lib/labels'
 import { NEW_REGISTER } from '../lib/registers'
 import { FtInput, Row } from './shared/PgBlockHelpers'
 
@@ -10,6 +9,8 @@ interface Props {
   reg_18: number
   reg_5: number
   reg_am: number
+  reg_tam: number
+  reg_atk: number
   reg_pg_cash: number
   reg_pg_card: number
   total: number
@@ -18,12 +19,14 @@ interface Props {
     reg_18?: number
     reg_5?: number
     reg_am?: number
+    reg_tam?: number
+    reg_atk?: number
     reg_pg_cash?: number
     reg_pg_card?: number
   }) => void
 }
 
-export function NewRegisterBlock({ reg_27, reg_18, reg_5, reg_am, reg_pg_cash, reg_pg_card, total, onChange }: Props) {
+export function NewRegisterBlock({ reg_27, reg_18, reg_5, reg_am, reg_tam, reg_atk, reg_pg_cash, reg_pg_card, total, onChange }: Props) {
   const pgDiff = total - (reg_pg_cash + reg_pg_card)
   const paymentFilled = reg_pg_cash > 0 || reg_pg_card > 0
 
@@ -37,18 +40,28 @@ export function NewRegisterBlock({ reg_27, reg_18, reg_5, reg_am, reg_pg_cash, r
       {/* Adónem bontás */}
       <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1.5">Adónem bontás</p>
       <div className="space-y-2 mb-4">
-        <Row label={VAT_RATE_LABELS[27]}>
-          <FtInput value={reg_27} onChange={(v) => onChange({ reg_27: v })} colorClass="focus:ring-emerald-400" />
-        </Row>
-        <Row label={VAT_RATE_LABELS[18]}>
-          <FtInput value={reg_18} onChange={(v) => onChange({ reg_18: v })} colorClass="focus:ring-emerald-400" />
-        </Row>
-        <Row label={VAT_RATE_LABELS[5]}>
+        <Row label="A: 5% (4,76%)">
           <FtInput value={reg_5} onChange={(v) => onChange({ reg_5: v })} colorClass="focus:ring-emerald-400" />
         </Row>
-        <Row label={VAT_RATE_LABELS.am}>
+        <Row label="B: 18% (15,25%)">
+          <FtInput value={reg_18} onChange={(v) => onChange({ reg_18: v })} colorClass="focus:ring-emerald-400" />
+        </Row>
+        <Row label="C: 27% (21,26%)">
+          <FtInput value={reg_27} onChange={(v) => onChange({ reg_27: v })} colorClass="focus:ring-emerald-400" />
+        </Row>
+        <Row label="D: AJT">
           <FtInput value={reg_am} onChange={(v) => onChange({ reg_am: v })} colorClass="focus:ring-emerald-400" />
         </Row>
+        <Row label="E: TAM">
+          <FtInput value={reg_tam} onChange={(v) => onChange({ reg_tam: v })} colorClass="focus:ring-emerald-400" />
+        </Row>
+        <Row label="E: ÁTK">
+          <FtInput value={reg_atk} onChange={(v) => onChange({ reg_atk: v })} colorClass="focus:ring-emerald-400" />
+        </Row>
+        <div className="flex justify-between text-xs text-slate-400">
+          <span>E gyűjtő együtt (a zárással egyeztethető)</span>
+          <span className="font-mono">{formatFt(reg_tam + reg_atk)}</span>
+        </div>
       </div>
 
       <div className="pt-3 border-t border-slate-100 flex items-center justify-between mb-4">

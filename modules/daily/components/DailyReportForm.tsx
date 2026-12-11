@@ -197,6 +197,8 @@ export function DailyReportForm({
             reg_18={formData.reg_18}
             reg_5={formData.reg_5}
             reg_am={formData.reg_am}
+            reg_tam={formData.reg_tam}
+            reg_atk={formData.reg_atk}
             reg_pg_cash={formData.reg_pg_cash}
             reg_pg_card={formData.reg_pg_card}
             total={summary.reg_pg_total}

@@ -19,11 +19,11 @@ export function isNewRegisterDate(date: string): boolean {
 
 /** Minden bevételi oszlop — egy literálban, hogy a Supabase select típusos maradjon */
 export const REVENUE_COLUMNS =
-  'halas_27, halas_18, halas_5, halas_am, bufe_27, bufe_18, bufe_5, bufe_am, reg_27, reg_18, reg_5, reg_am' as const
+  'halas_27, halas_18, halas_5, halas_am, bufe_27, bufe_18, bufe_5, bufe_am, reg_27, reg_18, reg_5, reg_am, reg_tam, reg_atk' as const
 
 const HALAS_REVENUE = ['halas_27', 'halas_18', 'halas_5', 'halas_am'] as const
 const BUFE_REVENUE  = ['bufe_27', 'bufe_18', 'bufe_5', 'bufe_am'] as const
-const NEW_REVENUE   = ['reg_27', 'reg_18', 'reg_5', 'reg_am'] as const
+const NEW_REVENUE   = ['reg_27', 'reg_18', 'reg_5', 'reg_am', 'reg_tam', 'reg_atk'] as const
 
 const LEGACY_FIELDS = [
   ...HALAS_REVENUE, ...BUFE_REVENUE,

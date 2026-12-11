@@ -238,6 +238,8 @@ export type Database = {
           reg_27: number
           reg_5: number
           reg_am: number
+          reg_atk: number
+          reg_tam: number
           reg_pg_card: number
           reg_pg_cash: number
           reg_terminal_card: number
@@ -274,6 +276,8 @@ export type Database = {
           reg_27?: number
           reg_5?: number
           reg_am?: number
+          reg_atk?: number
+          reg_tam?: number
           reg_pg_card?: number
           reg_pg_cash?: number
           reg_terminal_card?: number
@@ -310,6 +314,8 @@ export type Database = {
           reg_27?: number
           reg_5?: number
           reg_am?: number
+          reg_atk?: number
+          reg_tam?: number
           reg_pg_card?: number
           reg_pg_cash?: number
           reg_terminal_card?: number

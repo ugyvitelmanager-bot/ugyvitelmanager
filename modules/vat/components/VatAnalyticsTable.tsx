@@ -82,7 +82,7 @@ export function VatAnalyticsTable({ rows }: Props) {
                   <th className="text-right px-3 py-3 font-semibold text-violet-600 whitespace-nowrap text-xs">18% ÁFA</th>
                   <th className="text-right px-3 py-3 font-semibold text-slate-500 whitespace-nowrap text-xs">5% alap</th>
                   <th className="text-right px-3 py-3 font-semibold text-violet-600 whitespace-nowrap text-xs">5% ÁFA</th>
-                  <th className="text-right px-3 py-3 font-semibold text-slate-500 whitespace-nowrap text-xs">AM alap</th>
+                  <th className="text-right px-3 py-3 font-semibold text-slate-500 whitespace-nowrap text-xs">Áfa nélkül</th>
                 </>}
 
                 <th className="text-right px-4 py-3 font-semibold text-violet-700 whitespace-nowrap">Fizetendő ÁFA</th>

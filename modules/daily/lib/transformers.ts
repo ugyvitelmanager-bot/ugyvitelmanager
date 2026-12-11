@@ -37,6 +37,8 @@ export function dbToFormData(closing: any): DailyClosingFormData {
     reg_18:              fillerToFt(closing.reg_18 || 0),
     reg_5:               fillerToFt(closing.reg_5  || 0),
     reg_am:              fillerToFt(closing.reg_am || 0),
+    reg_tam:             fillerToFt(closing.reg_tam || 0),
+    reg_atk:             fillerToFt(closing.reg_atk || 0),
     reg_pg_cash:         fillerToFt(closing.reg_pg_cash || 0),
     reg_pg_card:         fillerToFt(closing.reg_pg_card || 0),
     reg_terminal_card:   fillerToFt(closing.reg_terminal_card || 0),
